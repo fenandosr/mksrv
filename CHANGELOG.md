@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: `mksrv tenant contract <id>` prints, offline and without secrets, what a tenant's app sees of the fleet (database
+  SQL, OpenBao policies and AppRoles, Keycloak realm and clients, Redis ACL, PostgREST unit, secret field names, images),
+  built by the same functions `tenant apply` uses (ADR 0048). The realm, client, AppRole, OIDC-role and Transit builders
+  moved into shared functions with no intended change in behaviour.
+
 - Docs: how to [remove a tenant](docs/how-to/tenant-removal.md) by hand (no command does it; written from the code, not
   yet executed), and the tenant app blueprint records the operator's decisions on the deploy dispatcher and the entry
   sidecar, plus the traps of per-app isolation, plan codes and sidecar installation.
