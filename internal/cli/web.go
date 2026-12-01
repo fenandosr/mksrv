@@ -88,15 +88,33 @@ func webFragment(w model.TenantWebEndpoint, ssoPort int) string {
 	// up in the plain reverse_proxy below or, for an SSO hostname, behind the
 	// oauth2-proxy gate — a URL carrying a per-recipient secret must never
 	// reach the access log, logged-in or not.
-	var noLog strings.Builder
-	noLog.WriteString("\tlog\n")
+	//
+	// deny_paths/hsts_max_age/max_body_size live in this same preamble for the
+	// same reason: `respond`, `header`, and `request_body` all occupy a fixed
+	// slot in Caddy's canonical directive order (not the order they're
+	// written in the Caddyfile) that precedes both `reverse_proxy` and
+	// `handle` — so, like log_skip above, a @denied matcher here short-
+	// circuits the request before it reaches the origin or the oauth2-proxy
+	// gate, regardless of SSO.
+	var preamble strings.Builder
+	preamble.WriteString("\tlog\n")
 	if len(w.NoLogPaths) > 0 {
-		fmt.Fprintf(&noLog, "\t@no_log path %s\n\tlog_skip @no_log\n", strings.Join(w.NoLogPaths, " "))
+		fmt.Fprintf(&preamble, "\t@no_log path %s\n\tlog_skip @no_log\n", strings.Join(w.NoLogPaths, " "))
 	}
-	noLog.WriteString("\n")
+	if w.HSTSMaxAge > 0 {
+		fmt.Fprintf(&preamble, "\theader Strict-Transport-Security \"max-age=%d\"\n", w.HSTSMaxAge)
+	}
+	if w.MaxBodySize != "" {
+		fmt.Fprintf(&preamble, "\trequest_body {\n\t\tmax_size %s\n\t}\n", w.MaxBodySize)
+	}
+	if len(w.DenyPaths) > 0 {
+		// 404, not 403: doesn't confirm the path exists at all.
+		fmt.Fprintf(&preamble, "\t@denied path %s\n\trespond @denied 404\n", strings.Join(w.DenyPaths, " "))
+	}
+	preamble.WriteString("\n")
 
 	if !w.SSO {
-		return fmt.Sprintf("%s {\n%s\t%s\n}\n", w.Hostname, noLog.String(), proxy)
+		return fmt.Sprintf("%s {\n%s\t%s\n}\n", w.Hostname, preamble.String(), proxy)
 	}
 
 	// Gate on a Keycloak session (ADR 0030): oauth2-proxy on the edge answers
@@ -137,7 +155,7 @@ func webFragment(w model.TenantWebEndpoint, ssoPort int) string {
 		%s
 	}
 }
-`, w.Hostname, noLog.String(), bypass.String(), ssoPort, ssoPort, authURI, proxy)
+`, w.Hostname, preamble.String(), bypass.String(), ssoPort, ssoPort, authURI, proxy)
 }
 
 // webSSOContainer renders the per-tenant oauth2-proxy Quadlet for the edge.
