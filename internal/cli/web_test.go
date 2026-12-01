@@ -154,6 +154,57 @@ func TestWebFragmentNoLogPaths(t *testing.T) {
 	}
 }
 
+// TestWebFragmentDenyHSTSBodySize guards deny_paths/hsts_max_age/max_body_size:
+// an app that serves an admin panel, an OpenAPI schema, or raw media on the
+// same host:port as a public hostname needs those paths blocked at the edge,
+// never reaching the origin — same ordering guarantee as no_log_paths.
+func TestWebFragmentDenyHSTSBodySize(t *testing.T) {
+	t.Parallel()
+	w := model.TenantWebEndpoint{
+		Hostname:    "portal.huellagenica.com",
+		Target:      "100.64.0.11:8000",
+		DenyPaths:   []string{"/admin/*", "/api/schema/*", "/media/*"},
+		HSTSMaxAge:  300,
+		MaxBodySize: "10MB",
+	}
+	frag := webFragment(w, 4180)
+	if !strings.Contains(frag, "@denied path /admin/* /api/schema/* /media/*\n\trespond @denied 404") {
+		t.Fatalf("fragment missing deny_paths matcher:\n%s", frag)
+	}
+	if strings.Index(frag, "respond @denied") > strings.Index(frag, "reverse_proxy") {
+		t.Fatalf("deny response must precede reverse_proxy:\n%s", frag)
+	}
+	if !strings.Contains(frag, `header Strict-Transport-Security "max-age=300"`) {
+		t.Fatalf("fragment missing HSTS header:\n%s", frag)
+	}
+	if !strings.Contains(frag, "request_body {\n\t\tmax_size 10MB\n\t}") {
+		t.Fatalf("fragment missing request_body max_size:\n%s", frag)
+	}
+
+	// None set -> no trace of any of the three.
+	plain := webFragment(model.TenantWebEndpoint{Hostname: "files.mcps-epcm.org", Target: "n:80"}, 4180)
+	for _, absent := range []string{"respond @denied", "Strict-Transport-Security", "request_body"} {
+		if strings.Contains(plain, absent) {
+			t.Fatalf("fragment without deny/hsts/body-size should not contain %q:\n%s", absent, plain)
+		}
+	}
+
+	// Combines with an SSO gate: the deny matcher still short-circuits before
+	// either handle block, same guarantee as log_skip.
+	gated := webFragment(model.TenantWebEndpoint{
+		Hostname:  "tasks.bit-a-bit.org",
+		Target:    "100.64.0.14:3456",
+		SSO:       true,
+		DenyPaths: []string{"/admin/*"},
+	}, 4180)
+	if !strings.Contains(gated, "@denied path /admin/*\n\trespond @denied 404") {
+		t.Fatalf("SSO fragment missing deny_paths matcher:\n%s", gated)
+	}
+	if strings.Index(gated, "respond @denied") > strings.Index(gated, "handle /oauth2/*") {
+		t.Fatalf("deny response must precede the SSO handle blocks:\n%s", gated)
+	}
+}
+
 func TestWebSSOPort(t *testing.T) {
 	t.Parallel()
 	ids := []string{"acme", "bitabit", "mcps"}

@@ -262,6 +262,23 @@ type TenantWebEndpoint struct {
 	// dispatch, so it applies the same whether or not the hostname also has
 	// `sso: true`.
 	NoLogPaths []string `json:"no_log_paths"`
+	// DenyPaths makes the edge answer 404 for matching Caddy path patterns
+	// without ever reaching the origin — for a path an app's own backend
+	// serves on the same host:port as this hostname but that must never be
+	// internet-reachable (an admin panel, an OpenAPI schema, raw media
+	// files). 404 rather than 403: it doesn't confirm the path exists.
+	// Evaluated before the reverse_proxy/oauth2-proxy dispatch, same
+	// ordering principle as NoLogPaths.
+	DenyPaths []string `json:"deny_paths"`
+	// HSTSMaxAge, when non-zero, adds Strict-Transport-Security: max-age=N
+	// to every response on this hostname. Zero omits the header entirely
+	// (today's default) rather than sending max-age=0, which would actively
+	// tell browsers to forget any HSTS policy already cached for it.
+	HSTSMaxAge int `json:"hsts_max_age"`
+	// MaxBodySize caps request body size at the edge (Caddy's native
+	// request_body max_size, no plugin) — e.g. "10MB". Empty omits the
+	// directive (today's default, unbounded).
+	MaxBodySize string `json:"max_body_size"`
 }
 
 // WebSSO reports whether any web endpoint gates on Keycloak (ADR 0030).

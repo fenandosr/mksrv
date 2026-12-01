@@ -211,7 +211,10 @@
           "sso": {"type": "boolean", "default": false},
           "sso_groups": {"type": "array", "uniqueItems": true, "maxItems": 8, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}},
           "sso_bypass_paths": {"type": "array", "uniqueItems": true, "maxItems": 8, "items": {"type": "string", "maxLength": 128, "pattern": "^/\\S*$"}},
-          "no_log_paths": {"type": "array", "uniqueItems": true, "maxItems": 8, "items": {"type": "string", "maxLength": 128, "pattern": "^/\\S*$"}}
+          "no_log_paths": {"type": "array", "uniqueItems": true, "maxItems": 8, "items": {"type": "string", "maxLength": 128, "pattern": "^/\\S*$"}},
+          "deny_paths": {"type": "array", "uniqueItems": true, "maxItems": 8, "items": {"type": "string", "maxLength": 128, "pattern": "^/\\S*$"}},
+          "hsts_max_age": {"type": "integer", "minimum": 0, "maximum": 63072000},
+          "max_body_size": {"type": "string", "pattern": "^[1-9][0-9]*(KB|MB|GB)$"}
         }
       }
     },

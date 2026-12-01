@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New: three optional `web:` fields, enforced by the edge's stock Caddy (ADR 0028): `deny_paths` answers 404 for matching
+  paths without reaching the origin, `hsts_max_age` sends `Strict-Transport-Security` on that hostname, and
+  `max_body_size` caps the request body. Unset, the rendered vhost has none of them. Build `mksrv` with this change
+  before using the fields in a workspace.
+
 - New: `mksrv tenant contract <id>` prints, offline and without secrets, what a tenant's app sees of the fleet (database
   SQL, OpenBao policies and AppRoles, Keycloak realm and clients, Redis ACL, PostgREST unit, secret field names, images),
   built by the same functions `tenant apply` uses (ADR 0048). The realm, client, AppRole, OIDC-role and Transit builders

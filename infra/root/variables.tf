@@ -66,12 +66,15 @@ variable "tenants" {
     })))
     mesh_routes = optional(list(string))
     web = optional(list(object({
-      hostname   = string
-      target     = string
-      provider   = optional(string)
-      cdn        = optional(bool)
-      sso        = optional(bool)
-      sso_groups = optional(list(string))
+      hostname      = string
+      target        = string
+      provider      = optional(string)
+      cdn           = optional(bool)
+      sso           = optional(bool)
+      sso_groups    = optional(list(string))
+      deny_paths    = optional(list(string))
+      hsts_max_age  = optional(number)
+      max_body_size = optional(string)
     })))
     # Only `s3` is Terraform's business; storage.approles are OpenBao-side
     # (internal/cli/openbao_tenant.go) and are dropped on conversion.

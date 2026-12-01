@@ -25,6 +25,9 @@ web:
 | `sso_groups` | optional list of realm groups (`admin`/`dev`/`apps`/`vpn`); only members of one of them pass the gate. Requires `sso: true`. |
 | `sso_bypass_paths` | optional list of Caddy path patterns (e.g. `/api/*`) exempted from the gate entirely — for the origin's own token-authenticated API. Requires `sso: true`. |
 | `no_log_paths` | optional list of Caddy path patterns (e.g. `/p/*`) excluded from the edge's access log entirely (`log_skip`) — for a URL that carries a per-recipient secret (a personal survey link, a signed download) where even the path itself must never be written anywhere. Independent of `sso`; applies either way. |
+| `deny_paths` | optional list (up to 8) of Caddy path patterns the edge answers with 404, without reaching the origin. Applies with or without `sso` — see below. |
+| `hsts_max_age` | optional seconds; adds `Strict-Transport-Security: max-age=N` on this hostname. Unset or `0`: no header. |
+| `max_body_size` | optional request body limit, a whole number plus `KB`, `MB` or `GB` (e.g. `10MB`). Unset: no limit set by the edge. |
 
 ## What `mksrv` does
 
@@ -126,6 +129,26 @@ There's no partial/redacted form: the request either is logged in full or not
 at all. A tenant that needs the path to stay out of *every* log the platform
 could ever produce should also avoid `sso: true` plus a shared oauth2-proxy
 for that hostname — unrelated concern, but worth checking at the same time.
+
+## `deny_paths`, `hsts_max_age`, `max_body_size` — guarding a public hostname
+
+```yaml
+web:
+  - hostname: portal.example.org
+    target: 100.64.0.20:8000
+    deny_paths: ["/admin/*", "/api/schema/*", "/media/*"]
+    hsts_max_age: 300
+    max_body_size: "10MB"
+```
+
+- `deny_paths` is for what the app serves on the same `host:port` but must not be
+  reachable through this hostname. It guards **only this hostname**: another
+  `web:` entry with the same `target` still serves those paths.
+- Patterns are Caddy path matchers: `/admin/*` does not match `/admin` itself.
+  List both if the bare path must be denied too.
+- `deny_paths` is not rate limiting; the edge has none.
+- Start `hsts_max_age` low and raise it once HTTPS is confirmed good: browsers
+  remember the policy for that long.
 
 ## VPN-only web services
 
