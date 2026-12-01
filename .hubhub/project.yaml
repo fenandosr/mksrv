@@ -1,0 +1,5 @@
+standard: "0.1"
+slug: mksrv
+kind: build
+level: 1
+profiles: [go]
