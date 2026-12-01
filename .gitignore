@@ -35,3 +35,6 @@ crash.log
 # Local environment
 .env
 .envrc
+
+# Machine-specific agent notes
+AGENTS.local.md
